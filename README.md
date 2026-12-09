@@ -71,6 +71,9 @@ The installer renders the templates, creates `$RADIOKIT_HOME/{etc,bin,library,lo
 generates passwords, installs systemd units (`icecast-radio`, `liquidsoap-radio`,
 `radio-ctl`, `ym-bridge`) and prints the Caddy snippet to paste into your Caddyfile.
 
+The installer also runs `uv sync` in `$RADIOKIT_HOME/server`, so the services start
+from the pinned `server/uv.lock` rather than resolving dependencies at runtime.
+
 Then build the catalogue:
 
 ```sh

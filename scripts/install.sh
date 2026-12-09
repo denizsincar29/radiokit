@@ -139,7 +139,10 @@ PY
 
 # --- code + tools ----------------------------------------------------------
 cp "$ROOT/server/radio_ctl.py" "$ROOT/server/ym_bridge.py" "$HOME_DIR/bin/"
-cp "$ROOT/server/pyproject.toml" "$HOME_DIR/server/pyproject.toml"
+cp "$ROOT/server/pyproject.toml" "$ROOT/server/uv.lock" "$HOME_DIR/server/"
+if [[ -x "$UV_BIN" ]]; then
+  "$UV_BIN" sync --project "$HOME_DIR/server" --quiet && echo "   synced server env (uv.lock)"
+fi
 
 # CLI config for the operator account
 mkdir -p "$USER_HOME/.config/radiokit"
