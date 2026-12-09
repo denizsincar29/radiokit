@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Studio gate: publish the audio interface to the radio only while there is signal.
+
+Config: ~/.config/radiokit/studio.json
+    {"source": "radio_mix.monitor",
+     "harbor": "icecast://source:PASS@127.0.0.1:18005/live",
+     "on_db": -50, "off_db": -55, "attack": 0.3, "release": 30}
+"""
+import json, os, signal, subprocess, time
+
+CFG = os.path.expanduser("~/.config/radiokit/studio.json")
+MIX = os.path.expanduser("~/.local/bin/radiokit-mix-setup")
+CHILDREN = []
+
+
+def log(msg):
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def cfg():
+    with open(CFG) as f:
+        c = json.load(f)
+    c.setdefault("source", "radio_mix.monitor")
+    c.setdefault("on_db", -50)
+    c.setdefault("off_db", -55)
+    c.setdefault("attack", 0.3)
+    c.setdefault("release", 30)
+    return c
+
+
+C = cfg()
+
+
+def on_stop(*_):
+    for p in CHILDREN:
+        try:
+            p.kill()
+        except Exception:
+            pass
+    os._exit(0)
+
+
+for s in (signal.SIGTERM, signal.SIGINT):
+    signal.signal(s, on_stop)
+
+
+def meter_cmd():
+    return ["/usr/bin/ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error",
+            "-f", "pulse", "-i", C["source"],
+            "-af", "astats=metadata=1:reset=1,"
+                   "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
+            "-f", "null", "-"]
+
+
+def publisher_cmd():
+    return ["/usr/bin/ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin",
+            "-f", "pulse", "-i", C["source"],
+            "-af", "alimiter=limit=0.95",
+            "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k",
+            "-f", "mp3", "-content_type", "audio/mpeg", C["harbor"]]
+
+
+def setup():
+    if os.path.exists(MIX):
+        subprocess.run(["/bin/bash", MIX], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    setup()
+    last_setup = time.time()
+    pub = None
+    last_loud = 0.0
+    above_since = None
+    while True:
+        if time.time() - last_setup > 30:
+            setup(); last_setup = time.time()
+        meter = subprocess.Popen(meter_cmd(), stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        CHILDREN.append(meter)
+        log("meter on " + C["source"])
+        for line in meter.stdout:
+            line = line.strip()
+            if not line.startswith("lavfi.astats"):
+                continue
+            try:
+                db = float(line.split("=", 1)[1])
+            except ValueError:
+                continue
+            now = time.time()
+            if db > C["on_db"]:
+                if above_since is None:
+                    above_since = now
+                if now - above_since >= C["attack"]:
+                    last_loud = now
+            else:
+                above_since = None
+                if db > C["off_db"]:
+                    last_loud = now
+
+            if pub is not None and pub.poll() is not None:
+                log(f"publisher exited rc={pub.returncode}")
+                pub = None
+                last_loud = 0.0
+                setup()
+
+            loud = last_loud > 0 and (now - last_loud) < C["release"]
+            if loud and pub is None:
+                pub = subprocess.Popen(publisher_cmd(), stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+                CHILDREN.append(pub)
+                log(f"signal {db:.1f} dB -> ON AIR")
+            elif not loud and pub is not None:
+                log(f"silence {db:.1f} dB -> off air")
+                pub.send_signal(signal.SIGINT)
+                try:
+                    pub.wait(5)
+                except subprocess.TimeoutExpired:
+                    pub.kill()
+                pub = None
+        try:
+            meter.kill()
+        except Exception:
+            pass
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

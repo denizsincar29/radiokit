@@ -1,0 +1,17 @@
+#!/bin/bash
+# Build a stereo PipeWire source from two mono interface inputs.
+# Never merge two capture streams in ffmpeg: they have different latency.
+set -u
+CFG="$HOME/.config/radiokit/studio.json"
+L=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('$CFG')))['left'])")
+R=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('$CFG')))['right'])")
+SINK=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('$CFG'))).get('sink','radio_mix'))")
+
+if ! pw-cli ls Node 2>/dev/null | grep -q "node.name = \"$SINK\""; then
+  pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$SINK node.description=\"Radio Mix\" media.class=Audio/Sink object.linger=true audio.position=[FL FR] }" >/dev/null 2>&1
+  sleep 0.5
+fi
+
+pw-link -l 2>/dev/null | grep -q "$L" || pw-link "$L" "$SINK:playback_FL" >/dev/null 2>&1
+pw-link -l 2>/dev/null | grep -q "$R" || pw-link "$R" "$SINK:playback_FR" >/dev/null 2>&1
+exit 0

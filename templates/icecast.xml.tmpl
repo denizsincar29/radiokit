@@ -1,0 +1,48 @@
+<icecast>
+  <location>@LOCATION@</location>
+  <admin>@ADMIN_EMAIL@</admin>
+  <limits>
+    <clients>200</clients>
+    <sources>4</sources>
+    <queue-size>1048576</queue-size>
+    <client-timeout>30</client-timeout>
+    <header-timeout>15</header-timeout>
+    <source-timeout>10</source-timeout>
+    <burst-on-connect>1</burst-on-connect>
+    <burst-size>16384</burst-size>
+  </limits>
+  <authentication>
+    <source-password>@ICECAST_SOURCE_PASSWORD@</source-password>
+    <relay-password>@ICECAST_RELAY_PASSWORD@</relay-password>
+    <admin-user>admin</admin-user>
+    <admin-password>@ICECAST_ADMIN_PASSWORD@</admin-password>
+  </authentication>
+  <hostname>@DOMAIN@</hostname>
+  <listen-socket>
+    <port>@ICECAST_PORT@</port>
+    <bind-address>127.0.0.1</bind-address>
+  </listen-socket>
+  <http-headers>
+    <header name="Access-Control-Allow-Origin" value="*" />
+  </http-headers>
+  <mount type="normal">
+    <mount-name>@MOUNT@</mount-name>
+    <max-listeners>200</max-listeners>
+    <public>0</public>
+    <burst-size>16384</burst-size>
+    <charset>UTF-8</charset>
+  </mount>
+  <fileserve>0</fileserve>
+  <paths>
+    <logdir>@HOME@/log</logdir>
+    <webroot>/usr/share/icecast2/web</webroot>
+    <adminroot>/usr/share/icecast2/admin</adminroot>
+  </paths>
+  <logging>
+    <accesslog>access.log</accesslog>
+    <errorlog>error.log</errorlog>
+    <loglevel>3</loglevel>
+    <logsize>10000</logsize>
+  </logging>
+  <security><chroot>0</chroot></security>
+</icecast>

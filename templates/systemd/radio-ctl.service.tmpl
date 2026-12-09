@@ -1,0 +1,22 @@
+[Unit]
+Description=radiotkit control API (@STATION_NAME@)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@RUN_USER@
+Group=@RUN_GROUP@
+WorkingDirectory=@HOME@/server
+Environment=HOME=@USER_HOME@
+Environment=RADIOKIT_HOME=@HOME@
+EnvironmentFile=-@HOME@/etc/ym.env
+EnvironmentFile=@HOME@/etc/ctl.env
+ExecStart=@UV@ run --project @HOME@/server python @HOME@/bin/radio_ctl.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

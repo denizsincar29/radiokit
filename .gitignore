@@ -1,0 +1,8 @@
+config.toml
+*.env
+catalog.json
+control.json
+__pycache__/
+*.pyc
+.venv/
+uv.lock

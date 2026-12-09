@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""radio — DenizJazz-compatible console for a radiokit station.
+
+Reads a JSON config:
+
+    ~/.config/radiokit/cli.json
+    {"url": "https://radio.example.org/api", "token": "..."}
+
+Runs one command from argv, or opens a REPL when called without arguments.
+Output is one plain line per command: no curses, no redraws — screen-reader safe.
+"""
+import json, os, shlex, sys, urllib.request
+
+CONFIG = os.environ.get("RADIOKIT_CLI_CONFIG") or os.path.expanduser("~/.config/radiokit/cli.json")
+
+
+def load_cfg():
+    with open(CONFIG) as f:
+        return json.load(f)
+
+
+CFG = load_cfg()
+BASE = CFG["url"].rstrip("/")
+TOKEN = CFG["token"]
+
+
+def call(path, data=None):
+    body = None if data is None else json.dumps(data, ensure_ascii=False).encode()
+    req = urllib.request.Request(
+        BASE + path, data=body, method="POST" if data is not None else "GET",
+        headers={"Authorization": "Bearer " + TOKEN,
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        return {"ok": False, "error": f"no connection to the station: {e}"}
+
+
+def fmt_status(s):
+    if "now" not in s:
+        return "error: " + str(s.get("error"))
+    now = s.get("now") or {}
+    title = now.get("title") or "silence"
+    live = s.get("live_service") == "active"
+    parts = [f"on air: {title}", f"listeners: {now.get('listeners', 0)}",
+             f"live studio: {'yes' if live else 'no'}", f"input gain: {s.get('volume')}%"]
+    if s.get("mode") == "station" and s.get("station"):
+        parts.append("station: " + s["station"])
+    if s.get("queue"):
+        parts.append(f"queued: {s['queue']}")
+    if s.get("label"):
+        parts.append("label: " + s["label"])
+    return ". ".join(parts)
+
+
+def ok(r):
+    if r.get("ok"):
+        return "ok. " + (r.get("what") or "")
+    return "error: " + str(r.get("error") or r)
+
+
+def do(line):
+    try:
+        args = shlex.split(line)
+    except ValueError as e:
+        return "parse error: " + str(e)
+    if not args:
+        return ""
+    cmd, rest = args[0].lower(), args[1:]
+
+    if cmd in ("quit", "exit", "q"):
+        return "__QUIT__"
+    if cmd in ("help", "?", "h"):
+        return ("commands: status | play album|artist|genre|track <query> | queue <query> | "
+                "next | stream start|stop|status | iplay <text> | iplay clear | "
+                "vol up|down|+N|-N|N | level | web | quit")
+    if cmd == "status":
+        return fmt_status(call("/status"))
+    if cmd in ("next", "skip"):
+        return ok(call("/skip", {}))
+    if cmd == "play":
+        if not rest:
+            return "error: play album|artist|genre|track <query>"
+        kind = rest[0].lower()
+        query = " ".join(rest[1:])
+        if kind not in ("album", "artist", "genre", "track"):
+            kind, query = "track", " ".join(rest)
+        if not query:
+            return "error: empty query"
+        return ok(call("/play", {"kind": kind, "query": query}))
+    if cmd == "queue":
+        if not rest:
+            return "error: queue <query>"
+        return ok(call("/queue", {"kind": "track", "query": " ".join(rest)}))
+    if cmd == "stream":
+        act = (rest[0].lower() if rest else "status")
+        if act in ("on", "start"):
+            return ok(call("/stream", {"action": "start"}))
+        if act in ("off", "stop"):
+            return ok(call("/stream", {"action": "stop"}))
+        return "live studio " + ("on" if call("/status").get("live_service") == "active" else "off")
+    if cmd == "on":
+        return ok(call("/stream", {"action": "start"}))
+    if cmd == "off":
+        return ok(call("/stream", {"action": "stop"}))
+    if cmd == "iplay":
+        text = " ".join(rest).strip()
+        if text.lower() in ("clear", "off"):
+            text = ""
+        return ok(call("/label", {"text": text}))
+    if cmd in ("vol", "volume"):
+        if not rest:
+            return "error: vol up|down|+N|-N|N"
+        a = rest[0].lower()
+        if a in ("up", "+"):
+            return ok(call("/volume", {"delta": 5}))
+        if a in ("down", "-"):
+            return ok(call("/volume", {"delta": -5}))
+        if a.startswith(("+", "-")) and a[1:].isdigit():
+            return ok(call("/volume", {"delta": int(a)}))
+        if a.rstrip("%").isdigit():
+            return ok(call("/volume", {"value": int(a.rstrip("%"))}))
+        return "error: vol up|down|+N|-N|N"
+    if cmd == "level":
+        import subprocess
+        p = os.path.expanduser("~/.local/bin/radiokit-level")
+        if not os.path.exists(p):
+            return "level metering is not installed here (studio machine only)"
+        return subprocess.run([p], capture_output=True, text=True).stdout.strip()
+    if cmd == "web":
+        import subprocess
+        subprocess.Popen(["xdg-open", BASE.replace("/api", "")],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return "ok. opening the station page"
+    return f"unknown command '{cmd}'. Type help."
+
+
+def main():
+    if len(sys.argv) > 1:
+        print(do(" ".join(sys.argv[1:])))
+        return
+    print("radiokit console. Type help for commands.")
+    while True:
+        try:
+            line = input("radio> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        out = do(line)
+        if out == "__QUIT__":
+            return
+        if out:
+            print(out)
+
+
+if __name__ == "__main__":
+    main()

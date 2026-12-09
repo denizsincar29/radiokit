@@ -1,0 +1,20 @@
+[Unit]
+Description=Liquidsoap radio engine (@STATION_NAME@)
+After=network-online.target icecast-radio.service
+Wants=icecast-radio.service
+Requires=icecast-radio.service
+
+[Service]
+Type=simple
+User=@RUN_USER@
+Group=@RUN_GROUP@
+Environment=HOME=@USER_HOME@
+WorkingDirectory=@HOME@
+ExecStart=/usr/bin/liquidsoap @HOME@/etc/radio.liq
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

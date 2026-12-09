@@ -1,0 +1,43 @@
+# radiokit Liquidsoap engine — rendered by scripts/install.sh
+settings.init.allow_root := false
+settings.log.stdout := false
+settings.log.file := true
+settings.log.file.path := "@HOME@/log/liquidsoap.log"
+settings.log.level := 3
+settings.server.telnet := true
+settings.server.telnet.port := @TELNET_PORT@
+settings.server.telnet.bind_addr := "127.0.0.1"
+
+# --- auto-DJ: fresh URLs from ym-bridge -----------------------------------
+ym_dj = request.dynamic(id="ym_dj", prefetch=2, native=true,
+                        fun () -> request.create(string.trim(
+                          http.get("http://127.0.0.1:@BRIDGE_PORT@/next"))))
+local_dj = playlist(id="local_dj", mode="randomize",
+                    "@HOME@/library/fallback")
+autodj = fallback(id="autodj_chain", track_sensitive=false,
+                  [mksafe(ym_dj), mksafe(local_dj)])
+
+# --- live studio ----------------------------------------------------------
+live = input.harbor("live", port=@HARBOR_PORT@, user="source",
+                    password="@HARBOR_PASSWORD@", buffer=2.,
+                    auth=fun (h) -> h.user == "source" and h.password == "@HARBOR_PASSWORD@",
+                    on_connect=fun (_) -> log("Live source connected"),
+                    on_disconnect=fun () -> log("Live source disconnected"))
+
+live_meta = metadata.map(id="live_meta", insert_missing=true,
+                         fun (_m) -> [("title", "@LIVE_TITLE@"),
+                                      ("artist", "@STATION_NAME@")], live)
+
+radio = fallback(id="master", track_sensitive=false,
+                 transitions=[fun (_old, new) -> fade.in(duration=0.5, new),
+                              fun (old, _new) -> fade.out(duration=1., old)],
+                 [live_meta, autodj])
+
+radio = mksafe(radio)
+
+output.icecast(%mp3(bitrate=@BITRATE@, samplerate=44100),
+               id="icecast_out", host="127.0.0.1", port=@ICECAST_PORT@,
+               user="source", password="@ICECAST_SOURCE_PASSWORD@",
+               mount="@MOUNT@",
+               name="@STATION_NAME@", description="@STATION_DESC@",
+               genre="@GENRE@", radio)

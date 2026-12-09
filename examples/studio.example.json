@@ -1,0 +1,11 @@
+{
+  "sink": "radio_mix",
+  "left": "alsa_input.usb-MOTU_M4_XXXX-00.HiFi__Line3__source:capture_MONO",
+  "right": "alsa_input.usb-MOTU_M4_XXXX-00.HiFi__Line4__source:capture_MONO",
+  "source": "radio_mix.monitor",
+  "harbor": "icecast://source:CHANGE_ME@127.0.0.1:18005/live",
+  "on_db": -50,
+  "off_db": -55,
+  "attack": 0.3,
+  "release": 30
+}

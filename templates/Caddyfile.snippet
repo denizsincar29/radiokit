@@ -1,0 +1,21 @@
+# Paste inside your Caddyfile, replace @DOMAIN@ and reload Caddy.
+@DOMAIN@ {
+	handle @MOUNT@* {
+		reverse_proxy 127.0.0.1:@ICECAST_PORT@ {
+			flush_interval -1
+		}
+	}
+	handle /status-json.xsl* {
+		reverse_proxy 127.0.0.1:@ICECAST_PORT@
+	}
+	handle /api/* {
+		uri strip_prefix /api
+		reverse_proxy 127.0.0.1:@CTL_PORT@
+	}
+	handle {
+		encode gzip
+		root * @WEBROOT@
+		file_server
+	}
+	header Access-Control-Allow-Origin "*"
+}

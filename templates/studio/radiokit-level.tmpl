@@ -1,0 +1,15 @@
+#!/bin/bash
+# Print the peak/RMS level of the studio inputs for 4 seconds.
+CFG="$HOME/.config/radiokit/studio.json"
+python3 - "$CFG" <<'PY'
+import json, os, subprocess, sys
+c = json.load(open(os.path.expanduser(sys.argv[1])))
+for key, label in (("left", "left"), ("right", "right")):
+    src = c[key]
+    out = subprocess.run(["/usr/bin/ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "info",
+                          "-f", "pulse", "-i", src, "-t", "4",
+                          "-af", "astats=metadata=0:reset=0", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    lines = [l.strip() for l in out.splitlines() if "RMS level dB" in l or "Peak level dB" in l]
+    print(label + ": " + (lines[-2] if len(lines) >= 2 else "no data"))
+PY

@@ -1,0 +1,17 @@
+# What the auto-DJ should play. Only metadata is stored — audio is streamed.
+# Entries are resolved fuzzily: "warren wache 2gether" also works.
+
+[[album]]
+artist = "Emmet Cohen"
+album = "Future Stride"
+
+[[album]]
+artist = "Alan Broadbent"
+album = "Spring Water"
+
+[[album]]
+artist = "Thelonious Monk"
+album = "Misterioso"
+
+[[artist]]
+name = "Oscar Peterson"

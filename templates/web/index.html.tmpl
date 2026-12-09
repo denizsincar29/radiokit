@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@STATION_NAME@</title>
+<style>
+  :root { color-scheme: dark light; }
+  body { font-family: system-ui, sans-serif; background:#101014; color:#f2f2f7;
+         max-width:44rem; margin:0 auto; padding:1.5rem; line-height:1.6; }
+  audio { width:100%; margin:1.5rem 0 .5rem; }
+  .np { background:#1c1c22; border-left:.35rem solid #6ee7b7; padding:.75rem 1rem; border-radius:.25rem; }
+  .np .label { display:block; font-size:.85rem; letter-spacing:.05em; text-transform:uppercase; color:#9aa0aa; }
+  button { font: inherit; padding:.5rem 1rem; border-radius:.35rem; cursor:pointer;
+           background:#1c1c22; color:#f2f2f7; border:1px solid #33333d; }
+  a { color:#7dd3fc; }
+  a:focus-visible, button:focus-visible { outline:3px solid #fbbf24; outline-offset:2px; }
+  .muted { color:#9aa0aa; font-size:.95rem; }
+</style>
+</head>
+<body>
+<h1>@STATION_NAME@</h1>
+<p class="muted">@STATION_DESC@</p>
+
+<div class="np">
+  <span class="label">Now playing</span>
+  <span id="np-title" aria-live="polite">connecting…</span>
+  <div class="muted"><span id="np-extra"></span></div>
+</div>
+
+<audio id="player" controls preload="none" src="@MOUNT@">
+  Your browser does not support audio. <a href="@MOUNT@">Open the stream</a>.
+</audio>
+
+<p>
+  <button id="jump" type="button">Jump to live</button>
+  <span class="muted">— reconnects the stream to the live edge if you fell behind.</span>
+</p>
+
+<p><a href="@MOUNT@">Direct stream link (for players)</a></p>
+
+<script>
+const player = document.getElementById('player');
+const titleEl = document.getElementById('np-title');
+const extraEl = document.getElementById('np-extra');
+let lastTitle = null;
+
+async function poll() {
+  try {
+    const r = await fetch('/status-json.xsl', {cache:'no-store'});
+    const j = await r.json();
+    const raw = j.icestats.source;
+    const src = Array.isArray(raw) ? raw[0] : raw;
+    let title = 'silence', extra = '';
+    if (src) {
+      title = src.title || src.server_name || 'stream is up';
+      if (typeof src.listeners === 'number') extra = 'listeners: ' + src.listeners;
+    }
+    if (title !== lastTitle) { lastTitle = title; titleEl.textContent = title; }
+    extraEl.textContent = extra;
+  } catch (e) {
+    if (lastTitle !== 'stream unavailable') {
+      lastTitle = 'stream unavailable';
+      titleEl.textContent = lastTitle;
+    }
+  }
+}
+
+document.getElementById('jump').addEventListener('click', () => {
+  const playing = !player.paused;
+  player.src = '@MOUNT@?live=' + Date.now();
+  player.load();
+  if (playing) player.play();
+});
+
+poll();
+setInterval(poll, 30000);
+</script>
+</body>
+</html>

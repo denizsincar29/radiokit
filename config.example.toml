@@ -1,0 +1,35 @@
+# radiokit station configuration — copy to config.toml and edit.
+# Secrets are NOT stored here: the installer writes them to
+# $RADIOKIT_HOME/etc/*.env with mode 600.
+
+[station]
+name = "My Jazz Radio"
+description = "Jazz around the clock"
+genre = "jazz"
+mount = "/stream.mp3"
+bitrate = 192
+public_url = "https://radio.example.org"
+
+[ports]
+icecast = 8000
+harbor = 8005
+liquidsoap_telnet = 1235
+bridge = 8097
+ctl = 8098
+
+[studio]
+# Machine with the audio interface. The control API reaches it over SSH and
+# toggles a user unit, so no extra daemon is needed on the studio side.
+ssh = "denizsincar29@127.0.0.1"
+ssh_port = 2246
+ssh_key = "~/.ssh/studio_key"
+service = "radio-live.service"
+# PipeWire node ids (or names) of the interface's line inputs.
+input_nodes = ["62", "63"]
+
+[federation]
+# Set to true to expose an RTMP/SRT ingest for video concerts (MediaMTX).
+video = false
+rtmp_port = 1935
+srt_port = 8890
+hls_port = 8181
