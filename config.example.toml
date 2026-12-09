@@ -17,6 +17,22 @@ liquidsoap_telnet = 1235
 bridge = 8097
 ctl = 8098
 
+[relay]
+# One phone ingest -> HLS + radio audio + pushes to Telegram/VK.
+# Keys go to $RADIOKIT_HOME/etc/relay.env, never here.
+enabled = false
+rtsp_port = 8554
+rtmp_port = 1935
+srt_port = 8890
+hls_port = 8181
+publish_user = "source"
+
+# [[relay.destination]]
+# name = "telegram"
+# url = "rtmps://dc4-1.rtmp.t.me/s/"
+# key = ""
+# enabled = true
+
 [studio]
 # Machine with the audio interface. The control API reaches it over SSH and
 # toggles a user unit, so no extra daemon is needed on the studio side.

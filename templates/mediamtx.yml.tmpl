@@ -1,0 +1,53 @@
+# rendered by scripts/relay.py — do not edit by hand
+logLevel: info
+api: false
+metrics: false
+pprof: false
+playback: false
+
+rtsp: true
+rtspAddress: :@RTSP_PORT@
+rtspTransports: [tcp]
+rtspEncryption: "no"
+
+rtmp: true
+rtmpAddress: :@RTMP_PORT@
+rtmpEncryption: "no"
+
+hls: true
+hlsAddress: :@HLS_PORT@
+hlsAllowOrigins: ["*"]
+hlsVariant: lowLatency
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsSegmentCount: 7
+
+webrtc: false
+moq: false
+srt: true
+srtAddress: :@SRT_PORT@
+
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: []
+    permissions:
+      - action: read
+  - user: @PUBLISH_USER@
+    pass: @PUBLISH_PASSWORD@
+    ips: []
+    permissions:
+      - action: publish
+
+paths:
+  live:
+    source: publisher
+    srtPublishPassphrase: @SRT_PASSPHRASE@
+    runOnAvailable: >
+      ffmpeg -hide_banner -loglevel warning -nostdin -i rtsp://127.0.0.1:@RTSP_PORT@/$MTX_PATH
+      -vn -ac 2 -ar 44100 -c:a libmp3lame -b:a 192k -f mp3 -content_type audio/mpeg
+      @HARBOR_URL@/live
+    runOnAvailableRestart: true
+    forward:
+@FORWARD@
+  all_others:

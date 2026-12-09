@@ -140,6 +140,8 @@ PY
 # --- code + tools ----------------------------------------------------------
 cp "$ROOT/server/radio_ctl.py" "$ROOT/server/ym_bridge.py" "$HOME_DIR/bin/"
 cp "$ROOT/server/pyproject.toml" "$ROOT/server/uv.lock" "$HOME_DIR/server/"
+mkdir -p "$HOME_DIR/scripts"
+cp "$ROOT/scripts/relay.py" "$ROOT/scripts/build_catalog.py" "$HOME_DIR/scripts/"
 if [[ -x "$UV_BIN" ]]; then
   "$UV_BIN" sync --project "$HOME_DIR/server" --quiet && echo "   synced server env (uv.lock)"
 fi

@@ -74,7 +74,7 @@ def do(line):
     if cmd in ("help", "?", "h"):
         return ("commands: status | play album|artist|genre|track <query> | queue <query> | "
                 "next | stream start|stop|status | iplay <text> | iplay clear | "
-                "vol up|down|+N|-N|N | level | web | quit")
+                "vol up|down|+N|-N|N | relay on|off|status | level | web | quit")
     if cmd == "status":
         return fmt_status(call("/status"))
     if cmd in ("next", "skip"):
@@ -122,6 +122,13 @@ def do(line):
         if a.rstrip("%").isdigit():
             return ok(call("/volume", {"value": int(a.rstrip("%"))}))
         return "error: vol up|down|+N|-N|N"
+    if cmd == "relay":
+        act = (rest[0].lower() if rest else "status")
+        if act in ("on", "start"):
+            return ok(call("/relay", {"action": "on"}))
+        if act in ("off", "stop"):
+            return ok(call("/relay", {"action": "off"}))
+        return ok(call("/relay", {"action": "status"}))
     if cmd == "level":
         import subprocess
         p = os.path.expanduser("~/.local/bin/radiokit-level")

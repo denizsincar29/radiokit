@@ -14,7 +14,7 @@ Endpoints (all require `Authorization: Bearer <token>`):
     POST /volume  {"value": 0..100} or {"delta": -5}
     POST /skip
 """
-import base64, json, os, pathlib, socket, subprocess, threading, time, tomllib
+import base64, json, os, pathlib, socket, subprocess, sys, threading, time, tomllib
 import urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -269,6 +269,26 @@ def do_volume(value=None, delta=None):
     return {"ok": r.returncode == 0, "what": f"input gain {vol}%"}
 
 
+def do_relay(action):
+    script = str(HOME / "scripts" / "relay.py")
+    cfg = str(HOME / "config.toml")
+    if action not in ("on", "off", "status"):
+        return {"ok": False, "error": "on|off|status"}
+    cmd = [sys.executable, script, "--config", cfg]
+    if action == "on":
+        cmd.append("--on")
+    elif action == "off":
+        cmd.append("--off")
+    else:
+        cmd.append("--status")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if action == "status":
+        return {"ok": r.returncode == 0, "what": r.stdout.strip() or r.stderr.strip()}
+    if r.returncode == 0:
+        subprocess.run(["systemctl", "restart", "mediamtx-relay"], check=False)
+    return {"ok": r.returncode == 0, "what": f"relay {action}", "error": r.stderr[:200] or None}
+
+
 def do_skip():
     try:
         sk = socket.create_connection(("127.0.0.1", int(PORTS.get("liquidsoap_telnet", 1235))), 3)
@@ -322,6 +342,8 @@ class H(BaseHTTPRequestHandler):
                 res = do_stream(data.get("action"))
             elif p == "/volume":
                 res = do_volume(data.get("value"), data.get("delta"))
+            elif p == "/relay":
+                res = do_relay(data.get("action"))
             elif p == "/skip":
                 res = do_skip()
             else:
